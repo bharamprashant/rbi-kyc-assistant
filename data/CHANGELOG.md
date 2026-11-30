@@ -5,7 +5,7 @@ Newest first. The newest RBI circular controls; 2016 Master Direction entries ar
 ## Document versions
 
 - **RBI (NBFC - KYC) Directions, 2025**: version December 29, 2025 (current); snapshot saved 2026-11-11T09:36:26.445Z; sha256 `7613ef3b8d4a`
-- **RBI (Commercial Banks - KYC) Directions, 2025**: version October 1, 2026 (current); snapshot saved 2026-11-11T09:40:22.426Z; sha256 `3f3baaa59bdf`
+- **RBI (Commercial Banks - KYC) Directions, 2025**: version November 27, 2026 (current); snapshot saved 2026-11-30T16:52:32Z; sha256 `3801510735fc`
 - **Master Direction - KYC Direction, 2016 (repealed/replaced by the 2025 entity-wise Directions)**: version 2025-08-14 (historical); snapshot saved 2026-11-11T09:42:56.762Z; sha256 `c4cbb974e639`
 - **RBI (NBFC - KYC) Amendment Directions, 2025 (29 Dec 2025)**: version None (amendment); snapshot saved 2026-11-11T09:42:34.186Z; sha256 `c601d5481944`
 - **RBI (Commercial Banks - KYC) Amendment Directions, 2025 (29 Dec 2025)**: version None (amendment); snapshot saved 2026-11-11T09:42:45.997Z; sha256 `fb4ee5058284`
@@ -30,14 +30,8 @@ Newest first. The newest RBI circular controls; 2016 Master Direction entries ar
 
 ## Changes by date
 
-- **2026-10-01** · CURRENT · RBI (Commercial Banks - KYC) Directions, 2025 · paragraphs 11 (Substituted)
-    - Substituted w.e.f. October 1, 2026 consequent to Reserve Bank of India (Commercial Banks - Governance) Amendment Directions, 2026
-- **2026-09-18** · CURRENT · RBI (Commercial Banks - KYC) Directions, 2025 · paragraphs 5 (Inserted)
-    - Inserted with effect from September 18, 2026 vide Reserve Bank of India (Commercial Banks – Know Your Customer) Amendment Directions, 2026 dated September 18, 2026.
 - **2025-12-29** · CURRENT · RBI (NBFC - KYC) Directions, 2025 · paragraphs 63 (Inserted)
     - Inserted with effect from December 29, 2025 vide Reserve Bank of India (Non-Banking Financial Companies – Know Your Customer) Amendment Directions, 2025 dated December 29, 2025
-- **2025-12-29** · CURRENT · RBI (Commercial Banks - KYC) Directions, 2025 · paragraphs 65 (Inserted)
-    - Inserted with effect from December 29, 2025 vide Reserve Bank of India (Commercial Banks – Know Your Customer) Amendment Directions, 2025 dated December 29, 2025
 - **2025-08-14** · HISTORICAL (2016, repealed) · Master Direction - KYC Direction, 2016 (repealed/replaced by the 2025 entity-wise Directions) · paragraphs 11 (Amended), 11 (Amended), 14 (Amended), 14 (Amended), 16 (Amended), 18 (Amended), 18 (Amended)
     - Amended vide circular DOR.AML.REC. 46/14.01.001/2025-26 dated August 14, 2025.
     - Amended vide circular DOR.AML.REC.46/14.01.001/2025-26 dated August 14, 2025.
