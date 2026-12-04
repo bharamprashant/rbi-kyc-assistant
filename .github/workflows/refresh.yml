@@ -21,10 +21,12 @@ jobs:
           python3 -I scripts/refresh.py; code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           [ "$code" = "2" ] && echo "::warning::RBI fetch failed or was blocked; nothing changed"
-          python3 -I -m unittest discover -s tests
+          python3 -I -m unittest discover -s tests; t=$?
+          echo "tests=$t" >> "$GITHUB_OUTPUT"
+          [ "$t" != "0" ] && echo "::error::Tests failed on the refreshed data; no pull request opened"
           exit 0
       - name: Open pull request for review
-        if: steps.r.outputs.code == '10'
+        if: steps.r.outputs.code == '10' && steps.r.outputs.tests == '0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -36,3 +38,8 @@ jobs:
           gh workflow run ci.yml --ref "$b"
           gh pr create --base main --head "$b" --title "RBI KYC text changed ($(date -u +%F))" \
             --body "Automated check found changes on the official RBI pages. Review data/changes.jsonl and the raw_html diff, confirm tests pass, then merge to publish. Merging redeploys the site." || echo "Open the PR manually from branch $b"
+      - name: Fail visibly when RBI fetch or tests failed
+        if: steps.r.outputs.code == '2' || steps.r.outputs.tests != '0'
+        run: |
+          echo "::error::Refresh needs attention (fetch code ${{ steps.r.outputs.code }}, tests ${{ steps.r.outputs.tests }}). Nothing was published."
+          exit 1
