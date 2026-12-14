@@ -1,7 +1,7 @@
 {
  "corpus_versions": [
   "December 29, 2025",
-  "October 1, 2026"
+  "November 27, 2026"
  ],
  "topics": [
   {
@@ -418,12 +418,6 @@
     },
     {
      "q": "What KYC is required for non-resident or foreign customers?",
-     "ref": "para 5",
-     "amended": false,
-     "last_amended": null
-    },
-    {
-     "q": "What KYC applies to customers who are legal entities with a foreign element?",
      "ref": "para 5",
      "amended": false,
      "last_amended": null
