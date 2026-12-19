@@ -92,7 +92,7 @@ def handle_ask(method, headers, body, now=None):
         return _resp(400, {"error": f"Question must be 1-{MAX_QUERY} characters."})
     res = index().search(q, entity=ENTITIES.get(ent), include_historical=hist)
     res["disclaimer"] = DISCLAIMER
-    res["answer"] = summarise(res)
+    res["answer"] = summarise(res, q)
     if res["status"] == "answered":
         res["detail"] = build_detail(res, q, ENTITIES.get(ent))
         res["clarify"] = clarification(q)
@@ -105,12 +105,15 @@ def handle_ask(method, headers, body, now=None):
     return _resp(200, res)
 
 
-def summarise(res):
-    """Extractive answer: the top RBI passage, trimmed at a sentence boundary. No generated text."""
+def summarise(res, query=None):
+    """Extractive answer: the part of the top RBI passage that best matches the question (verbatim, trimmed at a
+    sentence boundary). No generated text. Long definition paragraphs no longer show their opening lines instead."""
     if res["status"] != "answered":
         return res.get("reason", "")
     top = res["results"][0]
     text = re.sub(r"\s+", " ", top["text"]).strip()
+    if query and len(text) > 700:
+        return f"RBI says ({top['doc_title']}, paragraph {top['para_no']}): {index().focus(text, query, 700)}"
     if len(text) > 700:
         cut = text[:700]; cut = cut[: max(cut.rfind(". "), 400) + 1]; text = cut + " …"
     return f"RBI says ({top['doc_title']}, paragraph {top['para_no']}): {text}"
@@ -255,6 +258,30 @@ def handle_faqs(method, headers):
         from pathlib import Path
         _FAQS = json.loads((Path(__file__).resolve().parent.parent / "data" / "faqs.json").read_text(encoding="utf-8"))
     return _resp(200, _FAQS)
+
+
+_STATS = None
+
+
+def handle_stats(method, headers):
+    """Read-only evaluation numbers and corpus versions for the 'How it works' page (data/eval_report.json)."""
+    global _STATS
+    if method != "GET":
+        return _resp(405, {"error": "Use GET."}, {"Allow": "GET"})
+    headers = {k.lower(): v for k, v in headers.items()}
+    if rate_limited(client_id(headers)):
+        return _resp(429, {"error": "Too many requests. Please try again later."}, {"Retry-After": "60"})
+    if _STATS is None:
+        from pathlib import Path
+        d = Path(__file__).resolve().parent.parent / "data"
+        rep = json.loads((d / "eval_report.json").read_text(encoding="utf-8"))
+        vers = json.loads((d / "versions.json").read_text(encoding="utf-8"))
+        rep["documents"] = [{"title": v["title"], "status": v["status"], "version": v.get("version"),
+                             "snapshot_saved_at": v.get("snapshot_saved_at"), "source_url": v.get("source_url"),
+                             "chunks": v.get("chunks")} for v in vers]
+        rep["llm_summary_enabled"] = llm.enabled()
+        _STATS = rep
+    return _resp(200, _STATS)
 
 
 def handle_feedback(method, headers, body, opener=None):

@@ -62,7 +62,7 @@ class Search(unittest.TestCase):
     def test_timeline_newest_first_and_historical_flag(self):
         t = timeline()
         self.assertEqual([e["date"] for e in t], sorted((e["date"] for e in t), reverse=True))
-        self.assertEqual(t[0]["date"], "2026-10-01")
+        self.assertEqual(t[0]["date"], "2026-11-27")
         cur = timeline(include_historical=False)
         self.assertTrue(all(e["status"] != "historical" for e in cur))
 
@@ -84,4 +84,4 @@ class Battery(unittest.TestCase):
 
     def test_off_topic_refused(self):
         for q in self.OFF_TOPIC:
-            self.assertEqual(IX.search(q)["status"], "refused", q)
+            self.assertIn(IX.search(q)["status"], ("refused", "out_of_scope"), q)

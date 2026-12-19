@@ -1,0 +1,70 @@
+{
+ "generated": "2026-12-19",
+ "retrieval": {
+  "questions": 325,
+  "hit_at_5": 0.954,
+  "mrr_at_5": 0.845,
+  "by_style": {
+   "formal": 1.0,
+   "casual": 0.923,
+   "keywords": 0.954,
+   "descriptive": 0.969,
+   "typo/short": 0.923
+  }
+ },
+ "question_bank": {
+  "answered": 172,
+  "total": 172
+ },
+ "refusal_tuning_set": {
+  "refused": 31,
+  "total": 31,
+  "note": "The refusal check was tuned on this set, so this number is optimistic."
+ },
+ "heldout": {
+  "refused": 32,
+  "refuse_total": 40,
+  "answered": 38,
+  "answer_total": 40,
+  "wrongly_answered": [
+   "How do I apply for a home loan? (NBFC)",
+   "How do I apply for a home loan? (Commercial Banks)",
+   "How much stamp duty applies to a loan agreement? (NBFC)",
+   "How much stamp duty applies to a loan agreement? (Commercial Banks)",
+   "What are the working hours of a bank branch? (Commercial Banks)",
+   "Is there KYC for gold loans interest rebate scheme? (NBFC)",
+   "Is there KYC for gold loans interest rebate scheme? (Commercial Banks)",
+   "How do I complain to the banking ombudsman? (Commercial Banks)"
+  ],
+  "wrongly_refused": [
+   "Who counts as a PEP? (NBFC)",
+   "Who counts as a PEP? (Commercial Banks)"
+  ],
+  "note": "Written after tuning and scored once. Written by the project owner, so not independent."
+ },
+ "before_after": {
+  "note": "Same data (27 Nov 2026 RBI text), old refusal check vs new (Dec 2026).",
+  "heldout_refused": [
+   26,
+   32
+  ],
+  "heldout_answered": [
+   38,
+   38
+  ],
+  "tuning_refused": [
+   16,
+   31
+  ]
+ },
+ "corpus": {
+  "paragraph_chunks": 397,
+  "by_document": {
+   "md-nbfc-2025": 103,
+   "md-commercial-banks-2025": 117,
+   "md-kyc-2016": 167,
+   "am-nbfc-2025-12-29": 5,
+   "am-cb-2025-12-29": 5
+  }
+ }
+}

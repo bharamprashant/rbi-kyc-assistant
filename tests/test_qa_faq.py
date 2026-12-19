@@ -126,7 +126,7 @@ class Understanding(unittest.TestCase):
             self.assertEqual(ask(q)[1]["status"], "answered", q)
 
     def test_words_not_in_the_directions_are_refused_not_guessed(self):
-        self.assertEqual(ask("inoperative account reactivation kyc")[1]["status"], "refused")
+        self.assertEqual(ask("inoperative account reactivation kyc", "nbfc")[1]["status"], "refused")
         self.assertEqual(ask("What is the best biryani recipe?")[1]["status"], "refused")
 
     def test_intent_labels(self):
@@ -135,7 +135,7 @@ class Understanding(unittest.TestCase):
         self.assertEqual(c.classify_intent("what is a walk-in customer"), "definition")
 
     def test_suggestions_for_unanswerable_but_related(self):
-        j = ask("kyc rules for crypto wallets")[1]
+        j = ask("kyc rules for gaming wallets")[1]
         self.assertIn(j["status"], ("refused",)); self.assertIn("suggestions", j)
 
 

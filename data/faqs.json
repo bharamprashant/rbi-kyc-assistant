@@ -418,6 +418,12 @@
     },
     {
      "q": "What KYC is required for non-resident or foreign customers?",
+     "ref": "para 64",
+     "amended": false,
+     "last_amended": null
+    },
+    {
+     "q": "What KYC applies to customers who are legal entities with a foreign element?",
      "ref": "para 5",
      "amended": false,
      "last_amended": null

@@ -81,3 +81,10 @@ Add the missing annexes and circulars, grow the evaluation set from real feedbac
 
 ## How this was built
 Designed and directed by the maintainer, with Claude Code (Anthropic) used as a coding assistant. Every change goes through a pull request and the automated tests before it is merged.
+
+## December 2026: demo-ready release
+- **New RBI text.** The weekly refresh picked up RBI's (Commercial Banks – KYC) Second Amendment Directions, 2026 (27 Nov 2026): highly suspicious accounts, debit holds and the SOP (paras 5, 50, 68). On 30 Nov RBI briefly served the page as a stub; the refresh now rejects stub or partial pages and any update that loses paragraphs, and only opens a pull request when tests pass.
+- **Measuring the other side.** The original evaluation only asked whether real questions find the right text. A new set of questions that must be refused showed 15 of 31 getting an unrelated paragraph. Added an IDF-weighted key-concept check, scope checks (other regulators, tax, interest, credit scoring, crypto) and a misuse guard. A held-out set, written afterwards and scored once: 32/40 refused (from 26/40), 38/40 answered (unchanged). Remaining misses are documented on the How it works page.
+- **Explainability.** Every response carries a trace, shown as "How this answer was found". Headline answers now quote the sentence that matches the question, not the start of the paragraph.
+- **MCP server.** `/mcp` exposes the corpus to AI assistants as four read-only tools with the same guardrails ([MCP.md](MCP.md)).
+- **How it works page.** Pipeline, guardrails, live evaluation numbers (from `data/eval_report.json`, kept honest by a test), demo links.

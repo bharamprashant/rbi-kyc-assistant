@@ -92,7 +92,7 @@ def main():
     if changed:
         before = chunk_counts()
         backup = {f: (ROOT / f).read_bytes() for f in tracked_outputs()}
-        for s in ("parse_directions.py", "build_changelog.py", "build_faqs.py"):
+        for s in ("parse_directions.py", "build_changelog.py", "build_faqs.py", "eval_report.py"):
             subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / s)], check=True)
         lost = shrunk(before, chunk_counts())
         if lost:

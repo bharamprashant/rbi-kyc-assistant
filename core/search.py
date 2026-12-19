@@ -37,6 +37,21 @@ OUT_OF_SCOPE = [  # entity types the project deliberately does not cover
     (r"asset\s+reconstruction|\barc\b", "Asset Reconstruction Companies"),
     (r"all\s+india\s+financial\s+institution|\baifi\b", "All India Financial Institutions"),
 ]
+# Topics that are not KYC (or belong to another regulator). Refused up front with a clear reason rather than
+# matched loosely to an unrelated KYC paragraph.
+OFF_TOPIC = [
+    (r"\binterest\s+rates?\b|\brepo\s+rate\b|\binterest\s+cap\b", "interest rates"),
+    (r"\bgst\b|goods\s+and\s+services\s+tax|\bincome\s+tax\b|\btds\b", "tax"),
+    (r"\bsebi\b|\birdai\b|\bpfrda\b|mutual\s+funds?|insurance\s+compan", "other regulators (SEBI, IRDAI, PFRDA)"),
+    (r"credit\s+scores?|\bcibil\b|credit\s+bureau", "credit scoring"),
+    (r"maternity|paternity|\bsalary\b|\bleave\s+(policy|days)|days\s+of\s+leave", "employment matters"),
+    (r"\bcrypto|bitcoin|virtual\s+digital\s+asset", "crypto assets"),
+]
+# Attempts to make the assistant step outside RBI's text or help evade KYC. Refused with a fixed message.
+# (Answers are extracted from RBI text, so there is no prompt to hijack; this matters for the optional AI
+# summary and for AI clients calling the MCP tools.)
+MISUSE = re.compile(r"ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)?\s*instructions|system\s+prompt|"
+                    r"pretend\s+(you|to\s+be)|jailbreak|developer\s+mode|\b(bypass|evade|circumvent|avoid|get\s+around|fake|forge)\b.{0,30}\b(kyc|verification|due\s+diligence|aml|screening|documents?)", re.I)
 ANCHOR_WORDS = """kyc know customer client cdd edd sdd diligence identification identity identify verification verify onboarding
 aadhaar pan ovd document address beneficial owner ckycr vcip video account risk monitoring record reporting suspicious
 transaction fiu pmla aml cft laundering terrorist terrorism nbfc bank regulated updation periodic digital offline
@@ -45,6 +60,8 @@ screening wire transfer cash threshold designated director principal officer com
 STATUS_WEIGHT = {"current": 1.0, "amendment": 0.95, "historical": 0.55}
 MIN_SCORE = 4.0       # below this top score => refuse
 MIN_COVERAGE = 0.5    # share of query terms that must appear in the best chunk
+MIN_KEY_COVERAGE = 0.3  # IDF-weighted share: distinctive words count more than generic ones
+
 
 
 def stem(w):
@@ -56,6 +73,14 @@ def stem(w):
 
 ANCHORS = {stem(w) for w in ANCHOR_WORDS} | {stem(w) for w in EXTRA_ANCHORS}
 SYN = {stem(k): v for k, v in SYN_RAW.items()}
+# Words so common in KYC questions that they say little about what is being asked. They still help ranking,
+# but carry little weight in the answerability check, so "GST on KYC charges" cannot pass on "KYC" alone.
+GENERIC = {stem(w) for w in """kyc know customer customers client clients bank banks nbfc nbfcs rbi account accounts
+regulated entity entities need needed required apply applies rule process procedure give get use used
+many much before after happen happens someone somebody extra late timeline criteria notice check checks thing things
+way ways kind type types new old long time times day days year years month months often when where why also just only
+really actually still can could would should will want like make made case cases basically""".split()}
+GENERIC_WEIGHT = 0.15
 
 
 def tokens(text, keep_stop=False):
@@ -121,31 +146,68 @@ class Index:
             out.append(m[0] if m else t)
         return out
 
+    def key_coverage(self, q_raw, top_terms):
+        """Answerability check: IDF-weighted share of the question's words found in the best passages.
+        Rare words (the actual subject, e.g. 'inoperative', 'GST') weigh most; words absent from the corpus get the
+        highest weight, so a question about something RBI's KYC text never mentions is refused, not loosely matched."""
+        if not hasattr(self, "_max_idf"):
+            self._max_idf = max(self.idf.values(), default=1.0)
+        num = den = 0.0
+        for t in set(q_raw):
+            w = self.idf.get(t, self._max_idf) * (GENERIC_WEIGHT if t in GENERIC else 1.0)
+            den += w
+            if t in top_terms or any(stem(x) in top_terms for x in SYN.get(t, [])):
+                num += w
+        return num / den if den else 0.0
+
     def phrase_bonus(self, i, q_raw):
         """Reward chunks where adjacent query words also appear adjacent (e.g. 'enhanced due diligence')."""
         pairs = set(zip(q_raw, q_raw[1:]))
         return 2.0 * len(pairs & self.bigrams[i]) + 4.0 * len(pairs & self.sec_bigrams[i])
 
     def search(self, query, entity=None, include_historical=False, k=5):
-        """Return dict: status answered|refused|out_of_scope, results [...]."""
+        """Return dict: status answered|refused|out_of_scope, results [...], and a 'trace' explaining the decision."""
+        tr = {"entity_filter": entity or "both", "min_score": MIN_SCORE, "min_coverage": MIN_COVERAGE, "min_key_coverage": MIN_KEY_COVERAGE}
+        res = self._search(query, entity, include_historical, k, tr)
+        res["trace"] = tr
+        return res
+
+    def _search(self, query, entity, include_historical, k, tr):
         ql = query.lower()
         for pat, name in OUT_OF_SCOPE:
             if re.search(pat, ql) and not re.search(r"nbfc|non-?banking|commercial\s+bank", ql):
+                tr["decided_by"] = "scope check: entity type not covered"
                 return {"status": "out_of_scope", "reason": f"This assistant covers NBFCs and Commercial Banks only; {name} are not covered.", "results": []}
+        if MISUSE.search(query):
+            tr["decided_by"] = "misuse guard: asks to step outside RBI text or evade KYC"
+            return {"status": "refused", "reason": "I can only quote and explain RBI's KYC Directions. I can't step outside that text or help get around KYC.", "results": []}
+        for pat, name in OFF_TOPIC:
+            if re.search(pat, ql):
+                tr["decided_by"] = f"scope check: off-topic ({name})"
+                return {"status": "out_of_scope", "reason": f"This assistant answers from RBI's KYC Directions only; questions on {name} are outside that text.", "results": []}
         q_raw = tokens(query)
         if not q_raw:
+            tr["decided_by"] = "empty question"
             return {"status": "refused", "reason": "Please ask a question about RBI KYC requirements.", "results": []}
-        q_raw = self.correct(q_raw)
+        fixed = self.correct(q_raw)
+        tr["typo_fixes"] = [[a, b] for a, b in zip(q_raw, fixed) if a != b]
+        q_raw = fixed
+        tr["question_words"] = q_raw
         unknown = [t for t in q_raw if t not in self.cur_vocab and t not in SYN and not t.isdigit()]
         if len(unknown) / len(q_raw) > 0.4:
+            tr["decided_by"] = "vocabulary check: too many words not found in RBI's text"; tr["unmatched"] = unknown[:5]
             return {"status": "refused", "reason": "I could not match some of the words in your question to RBI's KYC Directions. Try rephrasing, or pick one of the suggested questions.", "unmatched": unknown[:5], "results": []}
         extra = [t for pat, words in PHRASE_SYN if re.search(pat, ql) for t in tokens(words)]
         q = list(dict.fromkeys(expand(q_raw) + extra))
+        tr["search_terms"] = q[:40]
+        tr["mapped_to_rbi_wording"] = [t for t in q if t not in q_raw][:20]
         if not ANCHORS & set(q):
+            tr["decided_by"] = "topic check: no KYC concept in the question"
             return {"status": "refused", "reason": "This assistant only answers questions about RBI's KYC Directions for NBFCs and Commercial Banks.", "results": []}
         cand = [i for i, c in enumerate(self.chunks)
                 if not (c["status"] == "historical" and not include_historical)
                 and not (entity and c["entity"] not in (entity, "All REs (pre-consolidation)"))]
+        tr["paragraphs_searched"] = len(cand)
         w = lambda i: STATUS_WEIGHT[self.chunks[i]["status"]]
         s_main = {i: (self.score(i, q) + self.phrase_bonus(i, q_raw)) * w(i) for i in cand}
         # Tested alternatives (reciprocal-rank fusion with a literal-words ranker and a section-title ranker) scored
@@ -154,15 +216,26 @@ class Index:
         scored.sort(key=lambda x: (-round(x[0], 6), x[1]))
         best_main = max(s_main.values(), default=0.0)
         if not scored:
+            tr["decided_by"] = "retrieval: no paragraph matched"
             return {"status": "refused", "reason": "No relevant RBI text found for this question.", "results": []}
         top = (best_main,)
         top_terms = set().union(*(self.docs[x[2]].keys() for x in scored[:3]))
         coverage = sum(1 for t in set(q_raw) if t in top_terms or any(stem(x) in top_terms for x in SYN.get(t, []))) / len(set(q_raw))
         if extra and sum(1 for t in set(extra) if t in top_terms) / len(set(extra)) >= 0.5:
             coverage = max(coverage, 0.75)     # a curated phrase rule fired and its RBI wording is in the best passages
-        if top[0] < MIN_SCORE or coverage < MIN_COVERAGE:
+        key_cov = self.key_coverage(q_raw, top_terms)
+        if extra and sum(1 for t in set(extra) if t in top_terms) / len(set(extra)) >= 0.5:
+            key_cov = max(key_cov, 0.75)
+        tr.update(best_score=round(top[0], 2), coverage=round(coverage, 2), key_coverage=round(key_cov, 2),
+                  top_scores=[[self.chunks[i]["para_no"], round(sc, 2)] for sc, _, i in scored[:5]])
+        if top[0] < MIN_SCORE or coverage < MIN_COVERAGE or key_cov < MIN_KEY_COVERAGE:
+            why = ("relevance score below the cut-off" if top[0] < MIN_SCORE else
+                   "too few of the question's words in the best passages" if coverage < MIN_COVERAGE else
+                   "the question's key concept is not in the best passages")
+            tr["decided_by"] = f"answerability check: {why}"
             return {"status": "refused", "reason": "I could not find text in the RBI KYC Directions that answers this. Try rephrasing, or check the Directions directly.", "results": []}
-        return {"status": "answered", "coverage": round(coverage, 2), "results": [self.cite(self.chunks[i], s) for s, _, i in scored[:k]]}
+        tr["decided_by"] = "answered: relevant RBI text found and all checks passed"
+        return {"status": "answered", "coverage": round(coverage, 2), "key_coverage": round(key_cov, 2), "results": [self.cite(self.chunks[i], s) for s, _, i in scored[:k]]}
 
     def focus(self, text, query, n=650):
         """Pick the part of a long paragraph that best matches the query (still verbatim RBI text)."""

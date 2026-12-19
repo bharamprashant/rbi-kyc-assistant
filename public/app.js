@@ -60,6 +60,27 @@
       out.appendChild(e);
     }
   }
+  // "How this answer was found": the retrieval trace returned by /api/ask, shown so users (and demo audiences)
+  // can see why the assistant answered or refused. All values are rendered as text.
+  function traceBox(j) {
+    var t = j.trace; if (!t) return null;
+    var d = el("details", "card trace");
+    d.appendChild(el("summary", null, "How this answer was found"));
+    var steps = el("ol", "steps");
+    function step(title, text, cls) { var li = el("li", cls || ""); li.appendChild(el("strong", null, title)); li.appendChild(el("span", null, " " + text)); steps.appendChild(li); }
+    if (t.question_words) step("1. Understand", "Words: " + t.question_words.join(", ") +
+      (t.typo_fixes && t.typo_fixes.length ? " · typo fixes: " + t.typo_fixes.map(function (f) { return f[0] + "→" + f[1]; }).join(", ") : "") +
+      (t.mapped_to_rbi_wording && t.mapped_to_rbi_wording.length ? " · mapped to RBI wording: " + t.mapped_to_rbi_wording.join(", ") : ""));
+    if (t.paragraphs_searched != null) step("2. Retrieve", "Searched " + t.paragraphs_searched + " RBI paragraphs (" + t.entity_filter + ", newest Direction first) with BM25 keyword ranking.");
+    if (t.top_scores) step("3. Rank", "Top paragraphs: " + t.top_scores.map(function (x) { return "¶" + x[0] + " (" + x[1] + ")"; }).join(", "));
+    if (t.best_score != null) step("4. Check it can be answered",
+      "relevance " + t.best_score + " (needs ≥ " + t.min_score + ") · word coverage " + t.coverage + " (needs ≥ " + t.min_coverage + ") · key-concept coverage " + t.key_coverage + " (needs ≥ " + t.min_key_coverage + ")");
+    step(j.status === "answered" ? "5. Answer" : "Decision", t.decided_by + (j.status === "answered" ? ". The answer quotes RBI's text; nothing is generated." : ". Nothing is guessed."), j.status === "answered" ? "ok" : "stop");
+    d.appendChild(steps);
+    var more = el("p", "meta", "Why this design: ");
+    var a = el("a", null, "How it works"); a.href = "/how-it-works"; more.appendChild(a); d.appendChild(more);
+    return d;
+  }
   function sendFeedback(ctx, verdict, comment, done) {
     fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: ctx.question, entity: ctx.entity || null, verdict: verdict, comment: comment || "", shown: ctx.shown, status: ctx.status }) })
@@ -104,6 +125,7 @@
             var sc = el("div", "chips"); j.suggestions.forEach(function (q) { sc.appendChild(chip(q, null, "", "")); }); n.appendChild(sc);
           }
           n.appendChild(el("p", "meta", j.disclaimer)); out.appendChild(n);
+          var tr0 = traceBox(j); if (tr0) out.appendChild(tr0);
           out.appendChild(feedbackBox({ question: question, entity: ent, status: j.status, shown: [] })); return;
         }
         var a = el("div", "card answer");
@@ -116,6 +138,7 @@
         if (j.detail) renderDetail(out, j.detail);
         var det = el("details"); det.appendChild(el("summary", null, "All matching RBI passages (" + j.results.length + ")"));
         j.results.forEach(function (r) { det.appendChild(rbiCard(r)); }); out.appendChild(det);
+        var tr1 = traceBox(j); if (tr1) out.appendChild(tr1);
         out.appendChild(el("p", "meta", j.disclaimer));
         out.appendChild(feedbackBox({ question: question, entity: ent, status: j.status, shown: j.results.slice(0, 5).map(function (r) { return String(r.para_no); }) }));
         out.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -161,4 +184,11 @@
     }).catch(function () { box.textContent = "Could not load changes."; });
   }
   loadFaqs();
+  // Shareable demo links: /?q=question&entity=nbfc|commercial_banks asks straight away.
+  (function () {
+    var p = new URLSearchParams(location.search), q = (p.get("q") || "").slice(0, 400), e = p.get("entity");
+    if (!q) return;
+    if (e === "nbfc" || e === "commercial_banks") { var r = $(e === "nbfc" ? "e-nbfc" : "e-cb"); if (r) r.checked = true; } else e = "";
+    $("q").value = q; ask(q, e, false);
+  })();
 })();
