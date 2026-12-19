@@ -3,7 +3,9 @@
 A free, public Q&A tool over RBI's KYC Directions for the lending industry. It answers **what RBI says**, **what changed**, and **where to find it**, always with the paragraph, version and a link to the official RBI page. Scope is deliberately limited to **NBFCs** and **Commercial Banks**. Not legal advice; not affiliated with RBI.
 
 ## Why this exists
-Lending teams keep asking the same questions: what does RBI say, has it changed, and does it apply to NBFCs or banks? The answers sit across a Master Direction, a repealed 2016 version, new 2025 Directions and amendment circulars, and general AI chat can state a wrong rule with full confidence. This tool answers only from the official text, cites the paragraph, shows what changed, and refuses when it has no evidence. Full story: [docs/HOW_IT_WAS_BUILT.md](docs/HOW_IT_WAS_BUILT.md) (problem, design decisions, architecture, evaluation, limits).
+Lending teams keep asking the same questions: what does RBI say, has it changed, and does it apply to NBFCs or banks? The answers sit across a Master Direction, a repealed 2016 version, new 2025 Directions and amendment circulars, and general AI chat can state a wrong rule with full confidence. This tool answers only from the official text, cites the paragraph, shows what changed, and refuses when it has no evidence. Full story: [docs/HOW_IT_WAS_BUILT.md](docs/HOW_IT_WAS_BUILT.md) (problem, design decisions, architecture, evaluation, limits). Live explainer: [rbi-kyc-assistant.vercel.app/how-it-works](https://rbi-kyc-assistant.vercel.app/how-it-works).
+
+**At a glance (Dec 2026):** retrieval-augmented, extractive answers (no generated text by default) · answerability check that refuses instead of loosely matching · every answer shows *how it was found* · evaluated on both sides (95.4% hit@5 on 325 paraphrased questions; held-out 38/40 real questions answered, 32/40 trick questions refused) · **MCP server** so AI assistants can use it as a tool · weekly RBI refresh that only goes live after human review.
 
 ## How it works
 1. `raw_html/` holds saved copies of the official RBI pages (the evidence).
@@ -16,14 +18,16 @@ Lending teams keep asking the same questions: what does RBI say, has it changed,
 | Document | Entity | Version on saved page |
 |---|---|---|
 | RBI (NBFC - KYC) Directions, 2025 (+29 Dec 2025 amendment) | NBFC | 29 Dec 2025 |
-| RBI (Commercial Banks - KYC) Directions, 2025 (+29 Dec 2025, 18 Sep 2026, 1 Oct 2026 changes) | Commercial Banks | 1 Oct 2026 |
+| RBI (Commercial Banks - KYC) Directions, 2025 (+29 Dec 2025, 18 Sep 2026, 1 Oct 2026 and 27 Nov 2026 changes; the last adds the highly suspicious account / debit hold SOP, paras 5, 50, 68) | Commercial Banks | 27 Nov 2026 |
 | Master Direction - KYC, 2016 (repealed by para 73 / para 80 of the 2025 Directions, circular DOR.RRC.REC.302/33-01-010/2025-26, 28 Nov 2025) | history only | colour-coded to 14 Aug 2025 |
 
 Details of what is and is not captured are in `sources_manifest.csv` (evidence level per row). Not yet captured: PDF-only annexes, the 14 Aug 2025 circular text, FAQs.
 
 ## Run locally
 ```
-python3 -I -m unittest discover -s tests -v     # 59 tests
+python3 -I -m unittest discover -s tests -v     # 87 tests
+python3 -I scripts/dev_server.py                # whole site + MCP on http://127.0.0.1:8765
+python3 -I scripts/eval_report.py               # recompute the published evaluation numbers
 python3 -I scripts/parse_directions.py          # rebuild data/ from raw_html/
 python3 -I scripts/build_changelog.py
 ```
@@ -44,3 +48,18 @@ Researched practice for regulatory RAG (hybrid search, query rewriting/expansion
 
 ## Feedback loop
 Every answer has "Was this answer right?". A thumbs-down opens a short note box; it creates an issue in a private feedback repo (`FEEDBACK_REPO`). Triage: add the question and the RBI facts a correct answer needs to `data/eval_paraphrases.json`, fix `data/vocabulary.json` or ranking, and the CI evaluation keeps it fixed.
+
+
+## Answerability and guardrails (Dec 2026)
+Measuring only "do real questions find the right text" hid the other failure: 15 of 31 trick questions (GST on KYC charges, crypto, "inoperative accounts" for NBFCs, prompt injection) got an unrelated RBI paragraph presented as the answer. Fixes, in `core/search.py`:
+- **Key-concept coverage:** the share of the question's words found in the best passages, weighted by how distinctive each word is (IDF); generic words like "KYC" or "account" count little. Below 0.3 the assistant refuses.
+- **Scope checks:** other regulators, tax, interest rates, credit scoring, crypto and out-of-scope entity types are refused with a reason.
+- **Misuse guard:** "ignore your instructions", "pretend…", "how to bypass KYC" are refused.
+- **Trace:** every response carries `trace` (words understood, typo fixes, mapping to RBI wording, scores against each threshold, the deciding check), shown in the UI as "How this answer was found".
+Evaluation (`data/eval_report.json`, regenerated by `scripts/eval_report.py`, checked by a test): tuning set 31/31 refused (optimistic: tuned on it); held-out set written afterwards and scored once: 32/40 refused (was 26/40), 38/40 answered (unchanged); hit@5 0.948 -> 0.954. Remaining misses are general banking questions ("how do I apply for a home loan") that share words with KYC text; semantic retrieval or a reranker is the next step.
+
+## MCP server
+`POST /mcp` speaks the Model Context Protocol, so Claude, ChatGPT or an IDE agent can use this corpus as a read-only tool: `search_kyc_directions`, `get_paragraph`, `list_recent_changes`, `list_sources`. Same retrieval and guardrails as the website; refusals tell the model not to answer from memory. Details and how to connect: [docs/MCP.md](docs/MCP.md).
+
+## Demo links
+`/?q=<question>&entity=nbfc|commercial_banks` asks straight away. Ready-made ones are on the How it works page.

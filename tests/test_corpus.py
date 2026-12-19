@@ -39,7 +39,8 @@ class Corpus(unittest.TestCase):
         a = {c["last_amended"] for c in CH if c["doc_key"] == "md-commercial-banks-2025" and c["amendments"]}
         self.assertIn("2026-09-18", a)
         self.assertIn("2026-10-01", a)
-        self.assertEqual(VER["md-commercial-banks-2025"]["version_iso"], "2026-10-01")
+        self.assertIn("2026-11-27", a)  # Second Amendment Directions, 2026 (debit hold SOP, paras 50 and 68)
+        self.assertEqual(VER["md-commercial-banks-2025"]["version_iso"], "2026-11-27")
 
     def test_every_chapter_detected(self):
         for d in ("md-nbfc-2025", "md-commercial-banks-2025"):
